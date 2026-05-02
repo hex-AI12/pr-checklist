@@ -156,6 +156,7 @@ def scan_diff_for_patterns(diff: str) -> dict:
         "new_dependencies": [],
         "db_schema_changes": False,
         "api_endpoint_changes": [],
+        "sensitive_files": [],
     }
 
     lines = diff.splitlines()
@@ -165,6 +166,12 @@ def scan_diff_for_patterns(diff: str) -> dict:
         added = line.startswith("+") and not line.startswith("+++")
         removed = line.startswith("-") and not line.startswith("---")
         content = line[1:] if (added or removed) else line
+
+        if line.startswith("+++ b/") or line.startswith("--- a/"):
+            path = line[6:]
+            if path != "/dev/null" and is_sensitive_path(path):
+                if path not in findings["sensitive_files"]:
+                    findings["sensitive_files"].append(path)
 
         if added:
             # New env vars
@@ -214,6 +221,27 @@ def scan_diff_for_patterns(diff: str) -> dict:
                 findings["breaking_changes"].append(content.strip()[:80])
 
     return findings
+
+
+def is_sensitive_path(path: str) -> bool:
+    """Return True when a changed path deserves extra reviewer attention."""
+    normalized = path.lower().replace("\\", "/")
+    parts = [p for p in re.split(r"[/_.-]+", normalized) if p]
+    joined = "/" + normalized
+
+    sensitive_terms = {
+        "auth", "oauth", "login", "session", "cookie", "jwt", "token",
+        "permission", "permissions", "rbac", "acl", "policy", "security",
+        "secret", "secrets", "password", "passwd", "credential", "credentials",
+        "billing", "payment", "payments", "stripe", "checkout", "invoice",
+        "admin", "middleware", "migration", "migrations",
+    }
+    sensitive_dirs = (
+        "/auth/", "/security/", "/middleware/", "/migrations/",
+        "/db/migrate/", "/billing/", "/payments/",
+    )
+
+    return any(term in parts for term in sensitive_terms) or any(d in joined for d in sensitive_dirs)
 
 
 # ─── Checklist builders ──────────────────────────────────────────────────────
@@ -290,6 +318,13 @@ def build_checklist(base: str, diff: str, files: list[str]) -> ChecklistResult:
         else:
             items.append(CheckItem("DB schema change — no migration file", "warn",
                 "Schema SQL detected but no migration file found"))
+
+    # ── Sensitive paths ────────────────────────────────────────────────────────
+    if patterns["sensitive_files"]:
+        sample = ", ".join(patterns["sensitive_files"][:3])
+        extra = "" if len(patterns["sensitive_files"]) <= 3 else f" (+{len(patterns['sensitive_files']) - 3} more)"
+        items.append(CheckItem("Sensitive area changed", "warn",
+            f"Security/payment/auth-adjacent files touched: {sample}{extra}"))
 
     # ── Dependency changes ────────────────────────────────────────────────────
     if cats["deps"]:

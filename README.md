@@ -69,6 +69,7 @@ PR Checklist: feature/payments → main
   ✅  No debug statements
   ⚠️  New env vars added  Make sure .env.example is updated: STRIPE_WEBHOOK_SECRET
   ℹ️  TODO/FIXME comments added  2 found — intentional?
+  ⚠️  Sensitive area changed  Security/payment/auth-adjacent files touched: app/payments/checkout.ts
   ✅  PR size OK  1126 lines changed
 ────────────────────────────────────────────────────────────
   5 passed  2 warnings  1 failures  (8 checks)
@@ -88,6 +89,7 @@ Use `--markdown` or `--post` to get GitHub-ready output:
 ### ⚠️ Warnings — review carefully
 - ⚠️ **Tests missing** — 3 source file(s) changed but no test files found
 - ⚠️ **New env vars added** — Make sure .env.example is updated: STRIPE_WEBHOOK_SECRET
+- ⚠️ **Sensitive area changed** — Security/payment/auth-adjacent files touched: app/payments/checkout.ts
 
 ### ✅ Passing
 - ✅ **Docs updated** — README.md
@@ -100,6 +102,8 @@ Use `--markdown` or `--post` to get GitHub-ready output:
 ## Why
 
 Pre-merge checklists are usually static markdown templates that humans fill out — and often skip. This tool generates one dynamically from your actual diff, so you only see items that are relevant to *this* PR, pre-populated with evidence.
+
+It also calls out sensitive paths — auth, sessions, permissions, payments, secrets, middleware, and migrations — so reviewers know when a small-looking diff deserves extra scrutiny.
 
 ## Requirements
 
