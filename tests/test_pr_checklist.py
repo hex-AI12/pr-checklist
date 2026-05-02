@@ -11,6 +11,8 @@ from pr_checklist import (
     CheckItem,
     format_markdown,
     format_json,
+    is_sensitive_path,
+    build_checklist,
 )
 import json
 
@@ -109,6 +111,37 @@ def test_no_false_positive_env_from_process():
     diff = '+const key = process.env.API_KEY || "fallback"\n'
     p = scan_diff_for_patterns(diff)
     assert len(p["possible_secrets"]) == 0
+
+
+def test_sensitive_path_detection():
+    assert is_sensitive_path("src/auth/session.py")
+    assert is_sensitive_path("app/billing/stripe_webhook.ts")
+    assert is_sensitive_path("db/migrate/20260502_add_users.sql")
+    assert not is_sensitive_path("docs/README.md")
+
+
+def test_scan_sensitive_files_from_diff_headers():
+    diff = """diff --git a/src/auth/login.py b/src/auth/login.py
+--- a/src/auth/login.py
++++ b/src/auth/login.py
+@@ -1 +1 @@
+-pass
++return True
+"""
+    p = scan_diff_for_patterns(diff)
+    assert p["sensitive_files"] == ["src/auth/login.py"]
+
+
+def test_build_checklist_warns_on_sensitive_files():
+    diff = """diff --git a/app/payments/checkout.ts b/app/payments/checkout.ts
+--- a/app/payments/checkout.ts
++++ b/app/payments/checkout.ts
+@@ -1 +1 @@
+-export const total = 1
++export const total = 2
+"""
+    result = build_checklist("main", diff, ["app/payments/checkout.ts"])
+    assert any(item.label == "Sensitive area changed" and item.status == "warn" for item in result.items)
 
 
 # ─── ChecklistResult / output formatters ─────────────────────────────────────
