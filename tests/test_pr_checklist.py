@@ -13,6 +13,7 @@ from pr_checklist import (
     format_json,
     is_sensitive_path,
     build_checklist,
+    diff_stat_from_text,
 )
 import json
 
@@ -143,6 +144,42 @@ def test_build_checklist_warns_on_sensitive_files():
     result = build_checklist("main", diff, ["app/payments/checkout.ts"])
     assert any(item.label == "Sensitive area changed" and item.status == "warn" for item in result.items)
 
+
+
+def test_diff_stat_from_text_counts_patch_lines_not_headers():
+    diff = """diff --git a/app.py b/app.py
+--- a/app.py
++++ b/app.py
+@@ -1,3 +1,4 @@
+ keep
+-old
++new
++added
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -1 +1 @@
+-docs
++docs updated
+"""
+    assert diff_stat_from_text(diff, ["app.py", "README.md"]) == (2, 3, 2)
+
+
+def test_build_checklist_uses_explicit_stats_for_diff_files():
+    diff = """diff --git a/app.py b/app.py
+--- a/app.py
++++ b/app.py
+@@ -1 +1,4 @@
+-old
++new
++added
++extra
+"""
+    result = build_checklist("main", diff, ["app.py"], stats=diff_stat_from_text(diff, ["app.py"]))
+    assert result.files_changed == 1
+    assert result.insertions == 3
+    assert result.deletions == 1
+    assert any(item.label == "PR size OK" and "4 lines changed" in item.detail for item in result.items)
 
 # ─── ChecklistResult / output formatters ─────────────────────────────────────
 

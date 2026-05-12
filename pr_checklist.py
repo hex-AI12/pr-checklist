@@ -245,9 +245,27 @@ def is_sensitive_path(path: str) -> bool:
 
 
 # ─── Checklist builders ──────────────────────────────────────────────────────
-def build_checklist(base: str, diff: str, files: list[str]) -> ChecklistResult:
+def diff_stat_from_text(diff: str, files: list[str]) -> tuple[int, int, int]:
+    """Return (files_changed, insertions, deletions) for a unified diff string."""
+    insertions = deletions = 0
+    for line in diff.splitlines():
+        if line.startswith("+++") or line.startswith("---"):
+            continue
+        if line.startswith("+"):
+            insertions += 1
+        elif line.startswith("-"):
+            deletions += 1
+    return len(set(files)), insertions, deletions
+
+
+def build_checklist(
+    base: str,
+    diff: str,
+    files: list[str],
+    stats: tuple[int, int, int] | None = None,
+) -> ChecklistResult:
     branch = get_current_branch()
-    fc, ins, dels = get_diff_stat(base)
+    fc, ins, dels = stats if stats is not None else get_diff_stat(base)
     cats = categorize_files(files)
     patterns = scan_diff_for_patterns(diff)
 
@@ -461,6 +479,7 @@ def main():
         base = args.base
         # Extract file list from diff
         files = re.findall(r"^\+\+\+ b/(.+)$", diff, re.MULTILINE)
+        stats = diff_stat_from_text(diff, files)
     else:
         base = args.base
         diff = get_diff(base)
@@ -468,9 +487,10 @@ def main():
             print(f"{YLW}No diff found between HEAD and '{base}'. Are you on a feature branch?{RST}", file=sys.stderr)
             sys.exit(0)
         files = get_changed_files(base)
+        stats = None
 
     # Build checklist
-    result = build_checklist(base, diff, files)
+    result = build_checklist(base, diff, files, stats=stats)
 
     # Output
     if args.as_json:
