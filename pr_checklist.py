@@ -133,10 +133,10 @@ def categorize_files(files: list[str]) -> dict:
             cats["deps"].append(f)
         elif re.search(r"(migration|migrate)", fl) and ext in (".sql", ".py", ".rb", ".ts", ".js"):
             cats["migration"].append(f)
-        elif re.search(r"(\.env|\.env\.|config\.|settings\.|\.yaml$|\.yml$|\.toml$|\.json$)", fl):
-            cats["config"].append(f)
-        elif re.search(r"(\.env$|\.env\.)", fl):
+        elif re.search(r"(^|/)\.env($|\.)", fl):
             cats["env"].append(f)
+        elif re.search(r"(config\.|settings\.|\.yaml$|\.yml$|\.toml$|\.json$)", fl):
+            cats["config"].append(f)
         elif ext in (".py", ".js", ".ts", ".go", ".rb", ".java", ".rs", ".c", ".cpp", ".cs", ".swift"):
             cats["source"].append(f)
         else:
@@ -276,6 +276,10 @@ def build_checklist(base: str, diff: str, files: list[str]) -> ChecklistResult:
     if patterns["new_env_vars"]:
         items.append(CheckItem("New env vars added", "warn",
             f"Make sure .env.example is updated: {', '.join(patterns['new_env_vars'][:5])}"))
+
+    if cats["env"]:
+        items.append(CheckItem("Env files changed", "warn",
+            f"Review secret handling and examples for: {', '.join(cats['env'][:3])}"))
 
     # ── TODOs ────────────────────────────────────────────────────────────────
     if patterns["todo_fixme"]:
