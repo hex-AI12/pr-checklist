@@ -9,6 +9,7 @@ from pr_checklist import (
     scan_diff_for_patterns,
     ChecklistResult,
     CheckItem,
+    build_checklist,
     format_markdown,
     format_json,
 )
@@ -51,6 +52,15 @@ def test_categorize_migration():
     cats = categorize_files(files)
     for f in files:
         assert f in cats["migration"]
+
+
+def test_categorize_env_before_generic_config():
+    files = [".env", ".env.production", "config.yaml"]
+    cats = categorize_files(files)
+    assert ".env" in cats["env"]
+    assert ".env.production" in cats["env"]
+    assert "config.yaml" in cats["config"]
+    assert ".env" not in cats["config"]
 
 
 # ─── scan_diff_for_patterns ───────────────────────────────────────────────────
@@ -109,6 +119,22 @@ def test_no_false_positive_env_from_process():
     diff = '+const key = process.env.API_KEY || "fallback"\n'
     p = scan_diff_for_patterns(diff)
     assert len(p["possible_secrets"]) == 0
+
+
+def test_build_checklist_warns_when_env_files_change():
+    diff = """diff --git a/.env.example b/.env.example
+--- a/.env.example
++++ b/.env.example
+@@ -1 +1 @@
+-OLD=value
++NEW=value
+"""
+    result = build_checklist(
+        "main",
+        diff,
+        [".env.example"],
+    )
+    assert any(item.label == "Env files changed" and item.status == "warn" for item in result.items)
 
 
 # ─── ChecklistResult / output formatters ─────────────────────────────────────
